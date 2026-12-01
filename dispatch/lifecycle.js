@@ -5,6 +5,7 @@ import { getStation } from '../terminal/profiles.js';
 import { order } from './orders.js';
 import { reservation, transition } from './reservations.js';
 import { currentPermit, getPermit } from './permit.js';
+import { activeAssociationOf } from './associations.js';
 
 export function revokeOne(store,person,at,row,why) {
   if (row.state==='held') {
@@ -25,6 +26,11 @@ export function closeOrder(store,person,at,input) {
   const work=order(store,input.order);
   requireZone(person,work.zone);
   ensure(work.closed_at===null,'STATE','工单已经关闭');
+  const link=activeAssociationOf(store,work.id);
+  if (link&&!['split','pending'].includes(link.state)) {
+    const role=store.get('SELECT role FROM association_orders WHERE association=? AND order_id=?',link.id,work.id);
+    ensure(role?.role!=='secondary','DENIED','并单中的从属请求不能独立关闭，先更正关联');
+  }
   const active=store.get("SELECT * FROM reservations WHERE order_id=? AND state<>'released'",work.id);
   const result=active?revokeOne(store,person,at,active,'order-closed'):null;
   store.change('UPDATE orders SET closed_at=? WHERE id=?',at,work.id);

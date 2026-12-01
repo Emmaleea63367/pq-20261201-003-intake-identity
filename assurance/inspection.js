@@ -104,6 +104,31 @@ function reservationCheck(store,row) {
   }
 }
 
+function associationCheck(store,row) {
+  const members=store.all('SELECT * FROM association_orders WHERE association=? ORDER BY order_id',row.id);
+  ensure(members.length===2,'INTEGRITY','关联单必须包含两份请求');
+  const channels=new Set(members.map(entry=>store.get('SELECT channel FROM orders WHERE id=?',entry.order_id).channel));
+  ensure(channels.size===2,'INTEGRITY','关联单未覆盖两个独立来件渠道');
+  const activeMembership=store.all('SELECT * FROM active_membership WHERE association=?',row.id);
+  if (row.state==='split') {
+    ensure(activeMembership.length===0,'INTEGRITY','已更正关联不应保留活动成员');
+  } else {
+    ensure(activeMembership.length===2,'INTEGRITY','未决关联缺少活动成员记录');
+    const membershipOrders=new Set(activeMembership.map(entry=>entry.order_id));
+    ensure(members.every(entry=>membershipOrders.has(entry.order_id)),'INTEGRITY','活动成员与关联成员不符');
+  }
+  if (row.state==='linked') {
+    ensure(members.filter(entry=>entry.role==='primary').length===1,'INTEGRITY','并单须有唯一主办请求');
+  }
+  if (row.state==='conflicting') ensure(row.conflict_at!==null,'INTEGRITY','冲突关联缺少冲突时刻');
+  for (const entry of members) {
+    if (entry.evidence_signed!==null) {
+      ensure(entry.evidence_digest===checksum(JSON.parse(entry.evidence_signed)),
+        'INTEGRITY','渠道凭据摘要与存档不符');
+    }
+  }
+}
+
 export function inspect(store,person,at,input) {
   shape(input,[],['limit']);
   ensure(person.zone===null,'DENIED','全库巡检需要跨区域审计资格');
@@ -113,6 +138,8 @@ export function inspect(store,person,at,input) {
       check:observationCheck,id:row=>row.station+'/'+row.counter},
     {name:'reservations',rows:store.all('SELECT * FROM reservations ORDER BY id LIMIT ?',limit+1),
       check:reservationCheck,id:row=>row.id},
+    {name:'associations',rows:store.all('SELECT * FROM associations ORDER BY id LIMIT ?',limit+1),
+      check:associationCheck,id:row=>row.id},
   ];
   const issues=[];
   const checked={};

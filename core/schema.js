@@ -1,4 +1,4 @@
-export const sourceFormat=1;
+export const sourceFormat=2;
 
 export const tables=`
 CREATE TABLE installation (
@@ -84,6 +84,9 @@ CREATE TABLE orders (
   quantity INTEGER NOT NULL CHECK(quantity>0),
   purpose TEXT NOT NULL,
   due INTEGER NOT NULL,
+  channel TEXT NOT NULL CHECK(channel IN ('duty-system','paper-transcript')),
+  channel_ref TEXT,
+  channel_handler TEXT,
   opened_at INTEGER NOT NULL,
   opened_by TEXT NOT NULL REFERENCES operators(id),
   confirmed_at INTEGER,
@@ -134,6 +137,48 @@ CREATE TABLE receipts (
   review_reason TEXT,
   reviewed_at INTEGER
 ) STRICT;
+
+CREATE TABLE associations (
+  id TEXT PRIMARY KEY,
+  zone TEXT NOT NULL,
+  state TEXT NOT NULL CHECK(state IN ('pending','linked','conflicting','split')),
+  basis TEXT NOT NULL CHECK(basis IN ('trusted-credentials','similarity','correction')),
+  reason TEXT NOT NULL,
+  opened_at INTEGER NOT NULL,
+  opened_by TEXT NOT NULL REFERENCES operators(id),
+  decided_at INTEGER,
+  decided_by TEXT REFERENCES operators(id),
+  conflict_at INTEGER,
+  split_at INTEGER,
+  split_by TEXT REFERENCES operators(id),
+  split_reason TEXT
+) STRICT;
+
+CREATE TABLE association_orders (
+  association TEXT NOT NULL REFERENCES associations(id),
+  order_id TEXT NOT NULL REFERENCES orders(id),
+  role TEXT NOT NULL CHECK(role IN ('primary','secondary')),
+  evidence_digest TEXT,
+  evidence_signed TEXT,
+  PRIMARY KEY(association,order_id)
+) STRICT;
+CREATE INDEX association_orders_lookup ON association_orders(order_id,association);
+
+CREATE TABLE active_membership (
+  order_id TEXT PRIMARY KEY REFERENCES orders(id),
+  association TEXT NOT NULL REFERENCES associations(id)
+) STRICT;
+
+CREATE TABLE association_events (
+  association TEXT NOT NULL REFERENCES associations(id),
+  sequence INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  operator TEXT NOT NULL,
+  action TEXT NOT NULL,
+  note TEXT NOT NULL,
+  PRIMARY KEY(association,sequence)
+) STRICT;
+CREATE INDEX association_event_list ON association_events(association,sequence);
 
 CREATE TABLE journal (
   sequence INTEGER PRIMARY KEY,

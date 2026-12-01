@@ -10,6 +10,10 @@ import { allocationOptions,reserve,cancelHeld } from '../dispatch/reservations.j
 import { issuePermit } from '../dispatch/permit.js';
 import { recordReceipt,reconcileReceipt } from '../dispatch/receipts.js';
 import { closeOrder,runAtTerminal,sweep } from '../dispatch/lifecycle.js';
+import {
+  requestAssociation,flagSimilar,decideAssociation,correctAssociation,
+  getAssociation,associationPage,orderAssociations,explainAssociation,
+} from '../dispatch/associations.js';
 import { clearIsolation,isolate,refreshAfterObservation,refreshAfterProfile,retireStation } from '../assurance/isolation.js';
 import { cases,inspect,stationReport,traceReservation } from '../assurance/inspection.js';
 
@@ -72,6 +76,14 @@ const cmds=Object.freeze(Object.assign(Object.create(null),{
   'issue-permit':mutate(['dispatcher'],issuePermit),
   'record-receipt':mutate(regional,recordReceipt),
   'reconcile-receipt':mutate(['inspector'],reconcileReceipt),
+  'request-association':mutate(regional,requestAssociation),
+  'flag-similar':mutate(regional,flagSimilar),
+  'decide-association':mutate(['inspector','dispatcher'],decideAssociation),
+  'correct-association':mutate(['inspector'],correctAssociation),
+  'association':inquire(all,getAssociation),
+  'association-explain':inquire(all,explainAssociation),
+  'association-page':inquire(all,associationPage),
+  'order-associations':inquire(all,orderAssociations),
   'sweep':mutate(regional,sweep),
   'station-report':inquire(all,stationReport),
   'reservation-status':inquire(all,traceReservation),

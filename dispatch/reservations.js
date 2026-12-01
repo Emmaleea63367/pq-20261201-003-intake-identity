@@ -3,6 +3,7 @@ import { requireZone } from '../core/roles.js';
 import { event } from '../assurance/journal.js';
 import { getStation, publicTrust, stationTrust } from '../terminal/profiles.js';
 import { availableOrder } from './orders.js';
+import { guardSecondaryReservation } from './associations.js';
 
 export const activeStates=['held','dispatched','observed','review','completed'];
 
@@ -48,6 +49,7 @@ export function reserve(store,person,at,input) {
   shape(input,['id','order','station','expires']);
   const id=code(input.id,'预约');
   const work=availableOrder(store,input.order,at);
+  guardSecondaryReservation(store,work);
   const station=getStation(store,input.station);
   requireZone(person,work.zone);
   ensure(station.zone===work.zone,'DENIED','站点与工单不在同一区域');

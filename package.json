@@ -8,6 +8,7 @@
     "start": "node --disable-warning=ExperimentalWarning app/cli.js",
     "test": "node --test tests/*.test.js",
     "build": "node app/check.js",
-    "acceptance": "node app/acceptance.js"
+    "acceptance": "node app/acceptance.js",
+    "association-acceptance": "node app/association-acceptance.js"
   }
 }

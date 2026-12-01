@@ -1,0 +1,22 @@
+{
+  "name": "reserve-desk",
+  "zone": "north",
+  "profile": "default-north",
+  "features": ["local-signing", "protected-start"],
+  "stations": ["primary", "reserve"],
+  "duty": {
+    "order": "duty-request",
+    "channel": "duty-system",
+    "ref": "duty-ticket-7781",
+    "handler": "watch-officer-chen",
+    "reservation": "duty-claim"
+  },
+  "paper": {
+    "order": "paper-request",
+    "channel": "paper-transcript",
+    "ref": "paper-slip-4410",
+    "handler": "transcript-clerk-lin",
+    "reservation": "paper-claim"
+  },
+  "association": "cross-channel-case"
+}

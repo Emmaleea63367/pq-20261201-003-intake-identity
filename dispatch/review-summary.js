@@ -3,6 +3,7 @@ import { requireZone } from '../core/roles.js';
 import { checkPermit } from './permit.js';
 import { verifyReceipt } from './receipts.js';
 import { stationTrust } from '../terminal/profiles.js';
+import { activeAssociationOf } from './associations.js';
 
 export function explainReconciliation(store,actor,at,input) {
   shape(input,['order']);
@@ -40,7 +41,18 @@ export function explainReconciliation(store,actor,at,input) {
     at>=work.due?'expired':active?'in-progress':work.confirmed_at===null?'unconfirmed':'unassigned';
   const mayReallocate=status==='unassigned';
   const unresolved=outcomes.filter(row=>row.followUp||row.result==='unknown'&&row.state==='dispatched');
-  return {id:work.id,zone:work.zone,status,mayReallocate,unresolved:unresolved.length,outcomes};
+  const link=activeAssociationOf(store,work.id);
+  const association=link?{
+    id:link.id,state:link.state,basis:link.basis,
+    sharedExecutable:link.state==='linked'
+      ?required(store.get('SELECT order_id FROM association_orders WHERE association=? AND role=?',
+        link.id,'primary'),'主办请求').order_id
+      :null,
+    counterpart:store.all('SELECT order_id,role FROM association_orders WHERE association=? AND order_id<>?',
+      link.id,work.id).map(entry=>({order:entry.order_id,role:entry.role})),
+  }:null;
+  return {id:work.id,zone:work.zone,status,mayReallocate,unresolved:unresolved.length,outcomes,
+    channel:work.channel,channelRef:work.channel_ref,channelHandler:work.channel_handler,association};
 }
 
 export function zoneAssurance(store,actor,at,input) {

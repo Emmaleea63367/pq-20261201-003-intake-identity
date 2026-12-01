@@ -1,6 +1,8 @@
-import { choice, code, ensure, integer, required, shape } from '../core/input.js';
+import { choice, code, ensure, integer, required, shape, smallText } from '../core/input.js';
 import { actor,requireZone } from '../core/roles.js';
 import { event } from '../assurance/journal.js';
+
+export const channels=['duty-system','paper-transcript'];
 
 export function order(store,id) {
   return required(store.get('SELECT * FROM orders WHERE id=?',code(id,'工单')),'工单');
@@ -15,7 +17,7 @@ export function availableOrder(store,id,at) {
 }
 
 export function openOrder(store,person,at,input) {
-  shape(input,['id','zone','product','quantity','purpose','due']);
+  shape(input,['id','zone','product','quantity','purpose','due'],['channel','channelRef','channelHandler']);
   const id=code(input.id,'工单');
   const zone=code(input.zone,'库区');
   requireZone(person,zone);
@@ -23,10 +25,18 @@ export function openOrder(store,person,at,input) {
   const purpose=choice(input.purpose,['regular','reserve','exercise'],'业务用途');
   const quantity=integer(input.quantity,'模拟数量',1,10_000);
   const due=integer(input.due,'截止时间',at+1);
+  const channel=input.channel===undefined?'duty-system':choice(input.channel,channels,'来件渠道');
+  const channelRef=input.channelRef===undefined?null:smallText(input.channelRef,'渠道原编号',128);
+  const channelHandler=input.channelHandler===undefined?null:smallText(input.channelHandler,'渠道原经办人',128);
   ensure(!store.get('SELECT 1 FROM orders WHERE id=?',id),'CONFLICT','工单号已登记');
-  store.change(`INSERT INTO orders(id,zone,product,quantity,purpose,due,opened_at,opened_by)
-                VALUES(?,?,?,?,?,?,?,?)`,id,zone,product,quantity,purpose,due,at,person.id);
-  event(store,person,at,'open-order',id,{zone,product,quantity,purpose});
+  if (channelRef!==null) {
+    ensure(!store.get('SELECT 1 FROM orders WHERE channel=? AND channel_ref=?',channel,channelRef),
+      'CONFLICT','该渠道原编号已经登记');
+  }
+  store.change(`INSERT INTO orders(id,zone,product,quantity,purpose,due,channel,channel_ref,channel_handler,
+    opened_at,opened_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+    id,zone,product,quantity,purpose,due,channel,channelRef,channelHandler,at,person.id);
+  event(store,person,at,'open-order',id,{zone,product,quantity,purpose,channel,channelRef,channelHandler});
   return order(store,id);
 }
 

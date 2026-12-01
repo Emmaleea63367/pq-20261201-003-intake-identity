@@ -5,6 +5,7 @@ import { event } from '../assurance/journal.js';
 import { getStation,profileRevision,stationTrust } from '../terminal/profiles.js';
 import { availableOrder } from './orders.js';
 import { reservation,transition } from './reservations.js';
+import { guardSecondaryReservation } from './associations.js';
 
 export const permitDomain='reserve-desk/permit/v1';
 
@@ -45,6 +46,7 @@ export function issuePermit(store,actor,at,input) {
   const station=getStation(store,row.station);
   requireZone(actor,station.zone);
   const work=availableOrder(store,row.order_id,at);
+  guardSecondaryReservation(store,work);
   ensure(row.state==='held'&&at<row.expires,'STATE','预约已下发或超时');
   const observation=matchingTrust(store,row,station,at);
   const profile=profileRevision(store,row.profile,row.profile_revision);
@@ -74,7 +76,8 @@ export function currentPermit(store,id,at) {
   ensure(data.reservation===id&&data.station===station.id&&savedPermit.digest===checksum(signed),
     'INTEGRITY','许可索引与正文不符');
   ensure(within(at,data.issued,data.expires),'TIME','许可不在可执行时段');
-  availableOrder(store,row.order_id,at);
+  const currentWork=availableOrder(store,row.order_id,at);
+  guardSecondaryReservation(store,currentWork);
   matchingTrust(store,row,station,at);
   return {signed,data,station};
 }

@@ -6,6 +6,7 @@ import { getStation } from '../terminal/profiles.js';
 import { reservation,transition } from './reservations.js';
 import { checkPermit,getPermit } from './permit.js';
 import { order } from './orders.js';
+import { associationReceiptGuard } from './associations.js';
 
 export const receiptDomain='reserve-station/receipt/v1';
 
@@ -61,6 +62,7 @@ export function recordReceipt(store,actor,at,signed) {
     VALUES (?,?,?,?,?,?,?,?)`,row.id,row.station,actual.counter,actual.outcome,digest,canonical(signed),actual.occurredAt,at);
   transition(store,actor,at,row,late||actual.outcome==='unused'?'review':'observed',
     late?'late-terminal-result':'terminal-result');
+  associationReceiptGuard(store,actor,reservation(store,row.id),at);
   event(store,actor,at,'record-receipt',row.id,{outcome:actual.outcome,digest,occurredAt:actual.occurredAt});
   return {id:row.id,state:reservation(store,row.id).state,replay:false};
 }

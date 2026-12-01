@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Desk } from '../app/desk.js';
 import { Terminal } from '../terminal/simulator.js';
-import { checksum } from '../core/proof.js';
+import { checksum,keypair,stamp } from '../core/proof.js';
 
 export function setup(t) {
   const root=mkdtempSync(join(tmpdir(),'reserve-test-'));
@@ -67,6 +67,36 @@ export function setup(t) {
     if (confirmed) inspect('confirm-order',{order:id});
   }
 
+  const channelKeys=new Map();
+  function channelKey(channel) {
+    if (!channelKeys.has(channel)) channelKeys.set(channel,keypair());
+    return channelKeys.get(channel);
+  }
+
+  function channelRequest(id,channel,values={},confirmed=true) {
+    const ref=values.channelRef??(channel+'-ref-'+id);
+    dispatcher('open-order',{
+      id,zone:'north',product:'diesel-demo',quantity:4,purpose:'exercise',due:100,
+      channel,channelRef:ref,channelHandler:values.channelHandler??('handler-'+channel),
+      ...values,
+    });
+    if (confirmed) inspect('confirm-order',{order:id});
+    return {id,channel,channelRef:ref};
+  }
+
+  function credential(channel,work,values={}) {
+    const pair=channelKey(channel);
+    const payload={
+      channel,channelRef:values.channelRef??(channel+'-ref-'+work),channelHandler:values.channelHandler??('handler-'+channel),
+      work,issuedAt:values.issuedAt??at,credentialKey:pair.public,
+    };
+    return stamp('reserve-desk/channel-credential/v1',payload,pair.secret);
+  }
+
+  function evidenceFor(channel,work,values={}) {
+    return {credential:credential(channel,work,values)};
+  }
+
   const reserve=(id,order,station='primary',expires=35)=>dispatcher('reserve',{id,order,station,expires});
   const issue=id=>dispatcher('issue-permit',{reservation:id});
   const operate=(station,id,action='produce')=>desk.terminal('dispatch',terminalSet.get(station),{reservation:id,action});
@@ -87,6 +117,7 @@ export function setup(t) {
   return {
     root,deskPath,deskIdentity,image,features,profile,terminal,evidence,observe,request,reserve,
     issue,operate,record,reconcile,enroll,run,execute,admin,dispatcher,inspect,audit,
+    channelRequest,credential,evidenceFor,channelKey,
     local(id){ return terminalSet.get(id); },
     time(value){ at=value; },
     db(){ return desk.db; },
